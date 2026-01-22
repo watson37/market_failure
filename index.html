@@ -1,0 +1,712 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Policy Lab - Market Failures Simulator</title>
+  <style>
+    :root{--bg:#0b1020;--card:#111a33;--ink:#eaf0ff;--muted:#a9b6da;--line:#24335d;--good:#35d07f;--warn:#ffd166;--bad:#ff5c7a;}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;color:var(--ink);background:linear-gradient(180deg,var(--bg),#070a14)}
+    header{padding:18px 18px 10px;border-bottom:1px solid rgba(255,255,255,.08)}
+    h1{margin:0;font-size:18px;letter-spacing:.2px}
+    .sub{margin:6px 0 0;color:var(--muted);font-size:13px;line-height:1.35}
+    .wrap{max-width:1200px;margin:0 auto;padding:14px 18px 22px}
+    .grid{display:grid;grid-template-columns:380px 1fr;gap:14px;align-items:start}
+    @media (max-width: 980px){.grid{grid-template-columns:1fr}}
+    .card{background:rgba(17,26,51,.88);border:1px solid rgba(255,255,255,.08);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+    .card h2{font-size:14px;margin:0 0 10px;color:var(--ink)}
+    .card .pad{padding:14px}
+    .row{display:flex;gap:10px;flex-wrap:wrap}
+    .kpi{flex:1;min-width:160px;border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px;background:rgba(0,0,0,.10)}
+    .kpi .label{font-size:12px;color:var(--muted)}
+    .kpi .val{font-size:18px;margin-top:4px}
+    .tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;border:1px solid rgba(255,255,255,.12);color:var(--muted)}
+    label{display:block;margin:10px 0 6px;font-size:12px;color:var(--muted)}
+    input[type=range]{width:100%}
+    .btnbar{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+    button{appearance:none;border:1px solid rgba(255,255,255,.14);background:#1a2650;color:var(--ink);padding:10px 12px;border-radius:12px;font-weight:650;cursor:pointer}
+    button:hover{filter:brightness(1.08)}
+    button.primary{background:#2a3c7a;border-color:rgba(255,255,255,.2)}
+    button.danger{background:#4a1e2a}
+    button:disabled{opacity:.5;cursor:not-allowed}
+    .small{font-size:12px;color:var(--muted);line-height:1.35}
+    canvas{width:100%;height:420px;display:block}
+    .log{max-height:220px;overflow:auto;border-top:1px solid rgba(255,255,255,.08);padding:10px 14px;color:var(--muted);font-size:12px;line-height:1.35}
+    .log b{color:var(--ink)}
+    .twoCol{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    @media (max-width: 980px){.twoCol{grid-template-columns:1fr}}
+    textarea{width:100%;min-height:120px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.2);color:var(--ink);padding:10px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono",monospace;font-size:12px}
+
+    /* Tooltips */
+    .tipwrap{display:inline-flex;align-items:center;gap:6px}
+    .tip{position:relative;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:999px;border:1px solid rgba(255,255,255,.14);color:rgba(255,255,255,.75);font-size:12px;cursor:help;user-select:none;background:rgba(0,0,0,.16)}
+    .tip:focus{outline:2px solid rgba(255,255,255,.18);outline-offset:2px}
+    .tip[data-tip]::after{
+      content:attr(data-tip);
+      position:absolute; left:50%; transform:translateX(-50%);
+      bottom:calc(100% + 10px);
+      width:min(340px, 76vw);
+      background:rgba(10,14,30,.96);
+      border:1px solid rgba(255,255,255,.12);
+      padding:10px 10px; border-radius:12px;
+      color:rgba(255,255,255,.88);
+      font-size:12px; line-height:1.35;
+      box-shadow:0 14px 30px rgba(0,0,0,.45);
+      opacity:0; pointer-events:none;
+      transition:opacity .12s ease;
+      z-index:50; white-space:pre-wrap;
+    }
+    .tip[data-tip]::before{
+      content:"";
+      position:absolute; left:50%;
+      bottom:calc(100% + 4px);
+      width:10px;height:10px;
+      background:rgba(10,14,30,.96);
+      border-left:1px solid rgba(255,255,255,.12);
+      border-top:1px solid rgba(255,255,255,.12);
+      transform:translateX(-50%) rotate(45deg);
+      opacity:0; transition:opacity .12s ease; z-index:51;
+    }
+    .tip:hover::after,.tip:hover::before,.tip:focus::after,.tip:focus::before{opacity:1}
+
+    /* Meters */
+    .meter{height:10px;border-radius:999px;background:rgba(255,255,255,.10);overflow:hidden;border:1px solid rgba(255,255,255,.10);margin-top:8px}
+    .meter > span{display:block;height:100%;width:0%;background:linear-gradient(90deg, var(--bad), var(--warn), var(--good));}
+
+    /* News */
+    .news{border:1px solid rgba(255,255,255,.10);background:rgba(0,0,0,.12);border-radius:12px;padding:10px;margin-top:12px}
+    .newsTop{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+    .headline{font-weight:750;color:rgba(255,255,255,.92);font-size:13px;line-height:1.25}
+    .deck{margin-top:6px;color:var(--muted);font-size:12px;line-height:1.35}
+    .toggle{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+    .toggle input{width:16px;height:16px}
+    .hintBox{margin-top:8px;border-top:1px solid rgba(255,255,255,.10);padding-top:8px;color:rgba(255,255,255,.86);font-size:12px;line-height:1.35}
+    .hintBox b{color:rgba(255,255,255,.92)}
+  </style>
+</head>
+<body>
+<header>
+  <h1>Policy Lab - Market Failures Simulator</h1>
+  <p class="sub">Each year you choose a policy package to address market failures. Your choices change efficiency, equity, environment, trust, and the budget. Watch for government failure risk and unintended consequences.</p>
+</header>
+
+<div class="wrap">
+  <div class="grid">
+
+    <div class="card">
+      <div class="pad">
+        <h2>Controls</h2>
+
+        <div class="row">
+          <div class="kpi">
+            <div class="label">Year</div>
+            <div class="val"><span id="yr">1</span> / <span id="yrMax">6</span></div>
+          </div>
+          <div class="kpi">
+            <div class="label">
+              <span class="tipwrap">Score
+                <span class="tip" tabindex="0" data-tip="Score is out of 100 each year.\nTotal score is cumulative.\n\nPoints reward: balanced outcomes.\nPoints subtract: extreme tradeoffs and government failure."></span>
+              </span>
+            </div>
+            <div class="val"><span id="score">0</span> / <span id="scoreMax">100</span> <span class="tag" id="grade">—</span></div>
+          </div>
+        </div>
+
+        <div class="news" aria-live="polite">
+          <div class="newsTop">
+            <div class="headline" id="headline">Briefing: —</div>
+            <label class="toggle">
+              <input id="hintToggle" type="checkbox" checked />
+              Hints
+            </label>
+          </div>
+          <div class="deck" id="newsDeck">—</div>
+          <div class="hintBox" id="policyHint" style="display:block"></div>
+        </div>
+
+        <label>
+          <span class="tipwrap">Antitrust intensity
+            <span class="tip" tabindex="0" data-tip="Targets market power.\nHigher antitrust can raise competition and efficiency over time.\nTradeoff: compliance costs and capture risk if enforcement is weak."></span>
+          </span>
+          <span class="tag" id="antTag">50</span>
+        </label>
+        <input id="antitrust" type="range" min="0" max="100" step="1" value="50" />
+
+        <label>
+          <span class="tipwrap">Transfer spending
+            <span class="tip" tabindex="0" data-tip="Direct help to lower income households.\nRaises equity and can raise trust.\nTradeoff: budget costs if taxes do not cover it."></span>
+          </span>
+          <span class="tag" id="trTag">40</span>
+        </label>
+        <input id="transfers" type="range" min="0" max="100" step="1" value="40" />
+
+        <label>
+          <span class="tipwrap">Tax progressivity
+            <span class="tip" tabindex="0" data-tip="More progressivity funds transfers and reduces inequality.\nTradeoff: too high can reduce efficiency in this simplified model."></span>
+          </span>
+          <span class="tag" id="txTag">45</span>
+        </label>
+        <input id="taxProg" type="range" min="0" max="100" step="1" value="45" />
+
+        <label>
+          <span class="tipwrap">Pigouvian tax
+            <span class="tip" tabindex="0" data-tip="Tax on negative externalities.\nImproves environment and efficiency.\nTradeoff: can hurt equity unless paired with transfers."></span>
+          </span>
+          <span class="tag" id="pigTag">30</span>
+        </label>
+        <input id="pigTax" type="range" min="0" max="100" step="1" value="30" />
+
+        <label>
+          <span class="tipwrap">Cap stringency
+            <span class="tip" tabindex="0" data-tip="Cap and trade style constraint.\nImproves environment.\nTradeoff: can reduce efficiency if too strict without innovation support."></span>
+          </span>
+          <span class="tag" id="capTag">25</span>
+        </label>
+        <input id="cap" type="range" min="0" max="100" step="1" value="25" />
+
+        <label>
+          <span class="tipwrap">R&D / education subsidy
+            <span class="tip" tabindex="0" data-tip="Targets positive externalities.\nImproves long run efficiency and can improve equity.\nTradeoff: costs money and takes time to pay off."></span>
+          </span>
+          <span class="tag" id="rdTag">35</span>
+        </label>
+        <input id="rdSub" type="range" min="0" max="100" step="1" value="35" />
+
+        <label>
+          <span class="tipwrap">Enforcement capacity
+            <span class="tip" tabindex="0" data-tip="How well policy is implemented.\nHigher enforcement reduces government failure and increases policy impact.\nTradeoff: budget cost."></span>
+          </span>
+          <span class="tag" id="enfTag">50</span>
+        </label>
+        <input id="enforce" type="range" min="0" max="100" step="1" value="50" />
+
+        <label>
+          <span class="tipwrap">Transparency / anti corruption
+            <span class="tip" tabindex="0" data-tip="Reduces capture and corruption.\nRaises trust.\nMakes enforcement more effective.\nTradeoff: admin cost (small)."></span>
+          </span>
+          <span class="tag" id="trnTag">55</span>
+        </label>
+        <input id="transparency" type="range" min="0" max="100" step="1" value="55" />
+
+        <div class="btnbar">
+          <button class="primary" id="run">Run year</button>
+          <button id="copy">Copy summary</button>
+          <button class="danger" id="reset">Reset run</button>
+        </div>
+
+        <div class="small" style="margin-top:10px">
+          Tip: Scoring rewards balance. If you fix the environment but crash the budget and trust, you will feel it.
+        </div>
+      </div>
+
+      <div class="log" id="log"></div>
+    </div>
+
+    <div class="card">
+      <div class="pad">
+        <h2>Dashboard</h2>
+
+        <div class="row" style="margin-bottom:12px">
+          <div class="kpi"><div class="label">Efficiency</div><div class="val"><span id="eff">—</span> / 100</div><div class="meter"><span id="effBar"></span></div></div>
+          <div class="kpi"><div class="label">Equity</div><div class="val"><span id="eq">—</span> / 100</div><div class="meter"><span id="eqBar"></span></div></div>
+          <div class="kpi"><div class="label">Environment</div><div class="val"><span id="env">—</span> / 100</div><div class="meter"><span id="envBar"></span></div></div>
+          <div class="kpi"><div class="label">Trust</div><div class="val"><span id="trust">—</span> / 100</div><div class="meter"><span id="trustBar"></span></div></div>
+          <div class="kpi"><div class="label">Budget</div><div class="val"><span id="bud">—</span> / 100</div><div class="meter"><span id="budBar"></span></div></div>
+        </div>
+
+        <div class="twoCol">
+          <div class="card" style="background:rgba(0,0,0,.08);border:1px solid rgba(255,255,255,.08)">
+            <div class="pad">
+              <h2>Outcomes over time</h2>
+              <canvas id="chart" width="920" height="420"></canvas>
+              <div class="small">Lines show each outcome (0–100). Higher is better.</div>
+            </div>
+          </div>
+          <div class="card" style="background:rgba(0,0,0,.08);border:1px solid rgba(255,255,255,.08)">
+            <div class="pad">
+              <h2>Student submission text</h2>
+              <div class="small">Paste into Canvas as a reflection starter.</div>
+              <textarea id="summary" readonly></textarea>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  // Policy Lab MVP v1
+  // Sections: scenarios -> engine -> scoring -> UI
+
+  const YMAX = 6;
+
+  // Helper RNG
+  let seed = Math.floor(Math.random()*1e9);
+  function rand(){ seed = (1664525*seed + 1013904223) % 4294967296; return seed/4294967296; }
+  function clamp(x,a,b){ return Math.min(b, Math.max(a, x)); }
+  function lerp(a,b,t){ return a + (b-a)*t; }
+  function sat(x){ return clamp(x,0,1); }
+
+  // Scenarios rotate twice for 6 years
+  const scenarios = [
+    {
+      id: "competition",
+      name: "Big Box Dominance",
+      headline_obvious: "Big retailers dominate the region, prices are high and small firms keep closing.",
+      deck: "Market power is rising. Wages lag, inequality is visible, and trust in institutions is slipping.",
+      focus: {eff:-8, eq:-10, env:0, trust:-6, bud:0},
+      capturePressure: 0.65,
+      hints: [
+        "Antitrust plus enforcement tends to help competition.",
+        "Transfers can help equity, but budget needs tax support.",
+        "Transparency reduces capture risk."
+      ]
+    },
+    {
+      id: "pollution",
+      name: "River Pollution",
+      headline_obvious: "Fish die offs and water quality warnings spread after industrial discharge spikes.",
+      deck: "Negative externalities are piling up. Lobbying is intense. Residents want action now.",
+      focus: {eff:-4, eq:-2, env:-18, trust:-8, bud:0},
+      capturePressure: 0.75,
+      hints: [
+        "Pigouvian taxes and caps target negative externalities.",
+        "Equity can take a hit unless you pair with transfers.",
+        "Enforcement matters a lot for environmental policy."
+      ]
+    },
+    {
+      id: "positive",
+      name: "Underinvestment",
+      headline_obvious: "Skills shortages grow while R&D and training pipelines fail to keep up.",
+      deck: "Positive externalities are underfunded. Benefits are diffuse, costs are immediate, politics are messy.",
+      focus: {eff:-10, eq:-6, env:0, trust:-4, bud:0},
+      capturePressure: 0.55,
+      hints: [
+        "R&D and education support can raise long run efficiency.",
+        "Payoffs take time, steady policy helps.",
+        "Budget pressure is real, pair spending with revenue."
+      ]
+    }
+  ];
+
+  function scenarioForYear(y){
+    // y is 1..6
+    return scenarios[(y-1) % scenarios.length];
+  }
+
+  // Base state (0..100)
+  let year = 1;
+  let totalScore = 0;
+
+  let state;
+  let hist;
+
+  // UI refs
+  const yrEl = document.getElementById('yr');
+  const yrMaxEl = document.getElementById('yrMax');
+  const scoreEl = document.getElementById('score');
+  const scoreMaxEl = document.getElementById('scoreMax');
+  const gradeEl = document.getElementById('grade');
+
+  const headlineEl = document.getElementById('headline');
+  const newsDeckEl = document.getElementById('newsDeck');
+  const hintToggleEl = document.getElementById('hintToggle');
+  const policyHintEl = document.getElementById('policyHint');
+
+  const sliders = {
+    antitrust: document.getElementById('antitrust'),
+    transfers: document.getElementById('transfers'),
+    taxProg: document.getElementById('taxProg'),
+    pigTax: document.getElementById('pigTax'),
+    cap: document.getElementById('cap'),
+    rdSub: document.getElementById('rdSub'),
+    enforce: document.getElementById('enforce'),
+    transparency: document.getElementById('transparency'),
+  };
+  const tags = {
+    ant: document.getElementById('antTag'),
+    tr: document.getElementById('trTag'),
+    tx: document.getElementById('txTag'),
+    pig: document.getElementById('pigTag'),
+    cap: document.getElementById('capTag'),
+    rd: document.getElementById('rdTag'),
+    enf: document.getElementById('enfTag'),
+    trn: document.getElementById('trnTag'),
+  };
+
+  const effEl = document.getElementById('eff'); const effBar = document.getElementById('effBar');
+  const eqEl = document.getElementById('eq'); const eqBar = document.getElementById('eqBar');
+  const envEl = document.getElementById('env'); const envBar = document.getElementById('envBar');
+  const trustEl = document.getElementById('trust'); const trustBar = document.getElementById('trustBar');
+  const budEl = document.getElementById('bud'); const budBar = document.getElementById('budBar');
+
+  const logEl = document.getElementById('log');
+  const summaryEl = document.getElementById('summary');
+
+  const runBtn = document.getElementById('run');
+  const resetBtn = document.getElementById('reset');
+  const copyBtn = document.getElementById('copy');
+
+  const chart = document.getElementById('chart');
+  const g = chart.getContext('2d');
+
+  function pushLog(html){
+    const d = document.createElement('div');
+    d.innerHTML = html;
+    logEl.prepend(d);
+  }
+
+  function updateTags(){
+    tags.ant.textContent = sliders.antitrust.value;
+    tags.tr.textContent = sliders.transfers.value;
+    tags.tx.textContent = sliders.taxProg.value;
+    tags.pig.textContent = sliders.pigTax.value;
+    tags.cap.textContent = sliders.cap.value;
+    tags.rd.textContent = sliders.rdSub.value;
+    tags.enf.textContent = sliders.enforce.value;
+    tags.trn.textContent = sliders.transparency.value;
+  }
+
+  function gradeFromAvg(avg){
+    if(avg >= 78) return {g:"Policy Wizard", c:"var(--good)"};
+    if(avg >= 64) return {g:"Solid Operator", c:"var(--good)"};
+    if(avg >= 50) return {g:"Mixed Bag", c:"var(--warn)"};
+    return {g:"Policy Faceplant", c:"var(--bad)"};
+  }
+
+  function setBriefing(){
+    const sc = scenarioForYear(year);
+    headlineEl.textContent = `Briefing (Year ${year}): ${sc.name}`;
+    newsDeckEl.textContent = `${sc.headline_obvious} ${sc.deck}`;
+
+    if(hintToggleEl.checked){
+      policyHintEl.style.display = "block";
+      policyHintEl.innerHTML =
+        `<b>What this is:</b> ${sc.name}<br/>`+
+        `<b>Typical tools:</b> ${sc.hints.join(" ")}<br/>`+
+        `<b>Reminder:</b> Transparency and enforcement reduce government failure risk.`;
+    }else{
+      policyHintEl.style.display = "none";
+      policyHintEl.innerHTML = "";
+    }
+  }
+
+  // Engine
+  function runYear(){
+    if(year > YMAX) return;
+
+    const sc = scenarioForYear(year);
+
+    // Read levers 0..1
+    const L = {
+      ant: sliders.antitrust.value/100,
+      tr: sliders.transfers.value/100,
+      tx: sliders.taxProg.value/100,
+      pig: sliders.pigTax.value/100,
+      cap: sliders.cap.value/100,
+      rd: sliders.rdSub.value/100,
+      enf: sliders.enforce.value/100,
+      trn: sliders.transparency.value/100,
+    };
+
+    // Policy complexity: lots of maxed levers is harder to implement
+    const complexity = (L.ant + L.tr + L.tx + L.pig + L.cap + L.rd) / 6;
+    const adminLoad = 0.10*complexity + 0.06*(1-L.trn) + 0.06*(1-L.enf);
+
+    // Government failure risk (0..1)
+    let risk = 0.20
+      + sc.capturePressure*0.45*(1-L.trn)
+      + 0.30*(1-L.enf)
+      + 0.25*complexity;
+
+    risk = clamp(risk, 0.05, 0.90);
+
+    // Government failure event
+    const failure = rand() < risk;
+
+    // Policy effectiveness multiplier if failure triggers
+    const effMult = failure ? 0.55 : 1.00;
+
+    // Diminishing returns helper
+    const d = (x)=> (1 - Math.exp(-2.2*x)); // 0..~0.89
+
+    // Scenario sensitive impacts
+    // Efficiency improves with competition and productivity, but can drop if taxes too high or caps too strict without R&D
+    let dEff =
+      + 10*d(L.ant)*effMult*(0.6 + 0.4*L.enf)
+      + 8*d(L.rd)*effMult
+      + 6*d(L.pig)*effMult
+      - 6*Math.max(0, (L.tx - 0.65))*effMult
+      - 5*Math.max(0, (L.cap - 0.65))*effMult*(1 - 0.7*L.rd);
+
+    // Equity improves with transfers and progressivity, hurt by environmental policy unless compensated
+    let dEq =
+      + 12*d(L.tr)*effMult*(0.7 + 0.3*L.tx)
+      + 8*d(L.tx)*effMult
+      + 4*d(L.rd)*effMult
+      - 6*(0.6*d(L.pig) + 0.6*d(L.cap))*effMult*(1 - 0.8*L.tr);
+
+    // Environment improves with pig tax and cap, also with enforcement
+    let dEnv =
+      + 14*d(L.pig)*effMult*(0.5 + 0.5*L.enf)
+      + 14*d(L.cap)*effMult*(0.5 + 0.5*L.enf)
+      + 4*d(L.rd)*effMult
+      - 3*Math.max(0, (L.tr - 0.75))*effMult; // big transfers can slightly increase demand and emissions
+
+    // Trust improves with transparency and equity wins, falls with failure and extreme swings
+    let dTrust =
+      + 10*d(L.trn)
+      + 6*d(L.tr)*effMult
+      + 4*d(L.ant)*effMult
+      - (failure ? 16 : 0)
+      - 6*adminLoad;
+
+    // Budget improves with taxes, worsens with transfers, R&D, enforcement, admin
+    let dBud =
+      + 14*d(L.tx)
+      + 6*d(L.pig)
+      - 14*d(L.tr)
+      - 10*d(L.rd)
+      - 8*d(L.enf)
+      - 3*d(L.trn)
+      - 6*adminLoad;
+
+    // Apply scenario baseline pressure each year (focus is negative numbers)
+    dEff += sc.focus.eff;
+    dEq += sc.focus.eq;
+    dEnv += sc.focus.env;
+    dTrust += sc.focus.trust;
+    dBud += sc.focus.bud;
+
+    // Small noise (keeps it from feeling deterministic)
+    const noise = ()=> (rand()*2 - 1) * 2.2;
+    dEff += noise(); dEq += noise(); dEnv += noise(); dTrust += noise(); dBud += noise();
+
+    // Update state with smoothing (policies have lags)
+    state.eff = clamp(lerp(state.eff, state.eff + dEff, 0.55), 0, 100);
+    state.eq = clamp(lerp(state.eq, state.eq + dEq, 0.55), 0, 100);
+    state.env = clamp(lerp(state.env, state.env + dEnv, 0.55), 0, 100);
+    state.trust = clamp(lerp(state.trust, state.trust + dTrust, 0.55), 0, 100);
+    state.bud = clamp(lerp(state.bud, state.bud + dBud, 0.55), 0, 100);
+
+    // Score this year (0..100)
+    const avg = (state.eff + state.eq + state.env + state.trust + state.bud)/5;
+
+    // Penalties for being wildly unbalanced
+    const spread = Math.max(state.eff, state.eq, state.env, state.trust, state.bud)
+                 - Math.min(state.eff, state.eq, state.env, state.trust, state.bud);
+
+    let yearScore = avg - 0.18*spread - (failure ? 10 : 0);
+    yearScore = clamp(yearScore, 0, 100);
+
+    totalScore += yearScore;
+
+    // Save history
+    hist.eff.push(state.eff);
+    hist.eq.push(state.eq);
+    hist.env.push(state.env);
+    hist.trust.push(state.trust);
+    hist.bud.push(state.bud);
+    hist.score.push(yearScore);
+    hist.risk.push(risk*100);
+    hist.fail.push(failure ? 1 : 0);
+    hist.scenario.push(sc.name);
+    hist.levers.push({...L});
+
+    // Log feedback
+    const failTxt = failure
+      ? `<b>Government failure triggered.</b> Capture and admin problems reduced effectiveness. Trust took a hit.`
+      : `Implementation held. Policies landed close to intended impact.`;
+
+    pushLog(
+      `Year ${year}: Scenario <b>${sc.name}</b>. Failure risk ${(risk*100).toFixed(0)}%. `+
+      `${failTxt} Year score <b>${yearScore.toFixed(0)}</b>.`
+    );
+
+    year += 1;
+
+    updateDashboard();
+    redraw();
+    updateSummary();
+    updateButtons();
+    if(year <= YMAX) setBriefing();
+  }
+
+  // UI updates
+  function setMeter(val, el, bar){
+    el.textContent = val.toFixed(0);
+    bar.style.width = val.toFixed(0) + "%";
+  }
+
+  function updateDashboard(){
+    yrEl.textContent = Math.min(year, YMAX);
+    yrMaxEl.textContent = YMAX;
+
+    const yearsDone = Math.max(1, hist.score.length - 1);
+    const maxSoFar = yearsDone * 100;
+    scoreEl.textContent = totalScore.toFixed(0);
+    scoreMaxEl.textContent = maxSoFar.toFixed(0);
+
+    const pct = (totalScore / maxSoFar) * 100;
+    const gr = gradeFromAvg(pct);
+    gradeEl.textContent = gr.g;
+    gradeEl.style.color = gr.c;
+
+    setMeter(state.eff, effEl, effBar);
+    setMeter(state.eq, eqEl, eqBar);
+    setMeter(state.env, envEl, envBar);
+    setMeter(state.trust, trustEl, trustBar);
+    setMeter(state.bud, budEl, budBar);
+  }
+
+  function updateButtons(){
+    runBtn.disabled = (year > YMAX);
+    if(year > YMAX){
+      pushLog(`<b>Run complete.</b> Total score ${totalScore.toFixed(0)}. Reset and try a different policy mix.`);
+    }
+  }
+
+  function updateSummary(){
+    const yearsPlayed = Math.min(YMAX, hist.score.length - 1);
+    const maxSoFar = Math.max(1, yearsPlayed) * 100;
+    const pct = (totalScore / maxSoFar) * 100;
+
+    const lines = [];
+    lines.push("Policy Lab - Run Summary");
+    lines.push(`Years played: ${yearsPlayed} / ${YMAX}`);
+    lines.push(`Total score: ${totalScore.toFixed(0)} / ${maxSoFar.toFixed(0)} (${pct.toFixed(0)}%)`);
+    lines.push("");
+
+    lines.push(`End outcomes: Efficiency=${state.eff.toFixed(0)}, Equity=${state.eq.toFixed(0)}, Environment=${state.env.toFixed(0)}, Trust=${state.trust.toFixed(0)}, Budget=${state.bud.toFixed(0)}`);
+    lines.push("");
+
+    lines.push("Year-by-year:");
+    for(let y=1;y<=yearsPlayed;y++){
+      const fail = hist.fail[y] ? "YES" : "no";
+      lines.push(
+        `Y${y} ${hist.scenario[y]}: score=${hist.score[y].toFixed(0)}, failureRisk=${hist.risk[y].toFixed(0)}%, failure=${fail}, `+
+        `Eff=${hist.eff[y].toFixed(0)} Eq=${hist.eq[y].toFixed(0)} Env=${hist.env[y].toFixed(0)} Trust=${hist.trust[y].toFixed(0)} Bud=${hist.bud[y].toFixed(0)}`
+      );
+    }
+
+    lines.push("");
+    lines.push("Reflection prompts (3–6 sentences):");
+    lines.push("1) Which market failure was easiest to diagnose, and which lever felt most effective?");
+    lines.push("2) Where did you see a tradeoff between efficiency, equity, and budget? Use one year as evidence.");
+    lines.push("3) Did government failure risk matter for your strategy? What would you change to reduce it?");
+
+    summaryEl.value = lines.join("\n");
+  }
+
+  // Chart drawing (simple multi line)
+  function drawAxes(ctx, w, h, pad){
+    ctx.clearRect(0,0,w,h);
+    ctx.strokeStyle = 'rgba(255,255,255,.18)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(pad, pad, w-2*pad, h-2*pad);
+
+    ctx.strokeStyle = 'rgba(255,255,255,.08)';
+    ctx.fillStyle = 'rgba(255,255,255,.5)';
+    ctx.font = '12px system-ui';
+
+    for(let i=0;i<=5;i++){
+      const y = pad + (h-2*pad)*(i/5);
+      ctx.beginPath(); ctx.moveTo(pad,y); ctx.lineTo(w-pad,y); ctx.stroke();
+      const val = (100 - 100*(i/5));
+      ctx.fillText(val.toFixed(0), 6, y+4);
+    }
+    return {
+      x:(k,n)=> pad + (w-2*pad)*((k-1)/(Math.max(1,n-1))),
+      y:(v)=> pad + (h-2*pad)*(1 - v/100)
+    };
+  }
+
+  function plot(ctx, map, series, color){
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    for(let i=1;i<series.length;i++){
+      const x = map.x(i, series.length-1);
+      const y = map.y(series[i]);
+      if(i===1) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+  }
+
+  function redraw(){
+    const w=chart.width, h=chart.height, pad=46;
+    const map = drawAxes(g, w, h, pad);
+
+    // lines (no legend spam, just labels)
+    plot(g, map, hist.eff, 'rgba(135,180,255,.95)');
+    plot(g, map, hist.eq, 'rgba(53,208,127,.95)');
+    plot(g, map, hist.env, 'rgba(255,209,102,.95)');
+    plot(g, map, hist.trust, 'rgba(255,92,122,.95)');
+    plot(g, map, hist.bud, 'rgba(192,160,255,.95)');
+
+    g.fillStyle='rgba(255,255,255,.75)';
+    g.font='12px system-ui';
+    g.fillText('Eff', w-180, pad-10);
+    g.fillText('Eq', w-140, pad-10);
+    g.fillText('Env', w-100, pad-10);
+    g.fillText('Trust', w-55, pad-10);
+    g.fillText('Bud', w-25, pad-10);
+  }
+
+  function reset(){
+    year = 1;
+    totalScore = 0;
+
+    state = { eff:60, eq:55, env:55, trust:58, bud:60 };
+
+    hist = {
+      eff:[state.eff], eq:[state.eq], env:[state.env], trust:[state.trust], bud:[state.bud],
+      score:[0], risk:[0], fail:[0], scenario:[""], levers:[{}]
+    };
+
+    // Default levers (reasonable starting point)
+    sliders.antitrust.value = 50;
+    sliders.transfers.value = 40;
+    sliders.taxProg.value = 45;
+    sliders.pigTax.value = 30;
+    sliders.cap.value = 25;
+    sliders.rdSub.value = 35;
+    sliders.enforce.value = 50;
+    sliders.transparency.value = 55;
+
+    logEl.innerHTML = "";
+
+    updateTags();
+    updateDashboard();
+    redraw();
+    updateSummary();
+    updateButtons();
+    setBriefing();
+
+    pushLog("Year 1 briefing loaded. Set your policy package, then click <b>Run year</b>.");
+  }
+
+  // Events
+  Object.values(sliders).forEach(s=> s.addEventListener('input', updateTags));
+  hintToggleEl.addEventListener('change', setBriefing);
+
+  runBtn.addEventListener('click', runYear);
+  resetBtn.addEventListener('click', reset);
+
+  copyBtn.addEventListener('click', async ()=>{
+    try{
+      await navigator.clipboard.writeText(summaryEl.value);
+      pushLog("<b>Copied.</b> Summary is on your clipboard.");
+    }catch(e){
+      pushLog("Auto copy blocked. You can still select and copy the text manually.");
+    }
+  });
+
+  reset();
+</script>
+</body>
+</html>
